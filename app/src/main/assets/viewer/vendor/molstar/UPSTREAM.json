@@ -1,8 +1,8 @@
 {
   "package": "molstar",
-  "version": "5.13.0",
-  "filename": "molstar-5.13.0.tgz",
-  "tarballSha256": "fa33b843306f3c0619b6bc6e165a2e9be95afbe32d63e9534c049a94fb44981e",
+  "version": "5.13.1",
+  "filename": "molstar-5.13.1.tgz",
+  "tarballSha256": "08e9292fb427bbebe9e1ecaef9e1b1066e2323dc4327e83692c4a5c3f14fff4e",
   "source": "npm",
   "copiedPath": "build/viewer",
   "excluded": [
