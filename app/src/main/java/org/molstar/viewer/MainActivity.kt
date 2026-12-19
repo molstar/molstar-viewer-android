@@ -381,7 +381,9 @@ class MainActivity : Activity() {
             return
         }
         val quoted = JSONObject.quote(command.toString())
-        webView.evaluateJavascript("window.MolApp.dispatch(JSON.parse($quoted));", null)
+        // NativeBridge handles the error event and cleans up the batch. Android's
+        // evaluateJavascript cannot await the rejected promise returned to JS callers.
+        webView.evaluateJavascript("window.MolApp.dispatch(JSON.parse($quoted)).catch(() => {});", null)
     }
 
     private fun flushPendingCommands() {
