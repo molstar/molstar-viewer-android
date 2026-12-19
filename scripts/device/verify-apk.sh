@@ -51,7 +51,20 @@ else
 fi
 
 serial="$("${adb_cmd[@]}" get-serialno | tr -d '\r')"
+restore_angle=0
+restore_setting() {
+  if [[ "$2" == null ]]; then
+    "${adb_cmd[@]}" shell settings delete global "$1" >/dev/null
+  else
+    "${adb_cmd[@]}" shell settings put global "$1" "$2"
+  fi
+}
+
 cleanup() {
+  if [[ "$restore_angle" == 1 ]]; then
+    restore_setting angle_gl_driver_selection_pkgs "$old_packages" || true
+    restore_setting angle_gl_driver_selection_values "$old_drivers" || true
+  fi
   if [[ "$KEEP_DEVICE_FIXTURE" != "1" ]]; then
     if [[ -n "$MEDIA_URI" ]]; then
       "${adb_cmd[@]}" shell content delete --uri "$MEDIA_URI" >/dev/null 2>&1 || true
@@ -110,8 +123,19 @@ resolve_media_uri() {
 
 printf 'DEVICE_SERIAL=%s\n' "$serial"
 "${adb_cmd[@]}" shell getprop > "$EVIDENCE_DIR/device-getprop.txt"
-"${adb_cmd[@]}" shell cmd webviewupdate getCurrentWebViewPackage > "$EVIDENCE_DIR/webview-provider.txt" 2>&1 || true
+"${adb_cmd[@]}" shell dumpsys webviewupdate > "$EVIDENCE_DIR/webview-provider.txt" 2>&1 || true
 "${adb_cmd[@]}" install -r "$APK_PATH" | tee "$EVIDENCE_DIR/adb-install.txt"
+# The API 36 emulator's default GLES translator rejects the Viewer's depth and
+# stencil attachments. ANGLE in the guest renders them over SwiftShader Vulkan.
+if [[ "${EMULATOR_ANGLE:-0}" == 1 ]] &&
+   grep -Fq '[ro.kernel.qemu]: [1]' "$EVIDENCE_DIR/device-getprop.txt" &&
+   grep -Fq '[ro.build.version.sdk]: [36]' "$EVIDENCE_DIR/device-getprop.txt"; then
+  old_packages="$("${adb_cmd[@]}" shell settings get global angle_gl_driver_selection_pkgs | tr -d '\r')"
+  old_drivers="$("${adb_cmd[@]}" shell settings get global angle_gl_driver_selection_values | tr -d '\r')"
+  restore_angle=1
+  "${adb_cmd[@]}" shell settings put global angle_gl_driver_selection_pkgs "$APP_ID"
+  "${adb_cmd[@]}" shell settings put global angle_gl_driver_selection_values angle
+fi
 "${adb_cmd[@]}" logcat -c
 "${adb_cmd[@]}" shell am force-stop "$APP_ID"
 "${adb_cmd[@]}" shell am start -W -n "$ACTIVITY" | tee "$EVIDENCE_DIR/launch-main.txt"
@@ -125,16 +149,22 @@ printf 'MEDIA_URI=%s\n' "$MEDIA_URI" | tee "$EVIDENCE_DIR/media-uri.txt"
   -f 0x00000001 -n "$ACTIVITY" | tee "$EVIDENCE_DIR/launch-structure.txt"
 wait_for_log 'native PDB file completion' '"type":"command-completed"' '"type":"open-files"'
 
-# The filtered application log carries the only remaining assertion, so it stays strict.
+# File completion can precede the first draw. Capture the frame and any
+# rendering failures before deciding whether the smoke test passed.
+sleep 2
+"${adb_cmd[@]}" exec-out screencap -p > "$EVIDENCE_DIR/screenshot.png" || true
 "${adb_cmd[@]}" logcat -d -v threadtime MolstarAndroid:D '*:S' > "$EVIDENCE_DIR/logcat-app.txt"
 if grep -F '"type":"error"' "$EVIDENCE_DIR/logcat-app.txt" >/dev/null 2>&1; then
   echo 'viewer emitted an error event' >&2
   exit 1
 fi
+if grep -F 'GL_INVALID_FRAMEBUFFER_OPERATION' "$EVIDENCE_DIR/logcat-app.txt" >/dev/null; then
+  echo 'WebGL reported an incomplete framebuffer despite file completion' >&2
+  exit 1
+fi
 # Everything below is diagnostic evidence. A busy emulator can cut an unfiltered
 # log dump short, which must not fail a gate whose assertions have already passed.
 "${adb_cmd[@]}" logcat -d -v threadtime > "$EVIDENCE_DIR/logcat-full.txt" || true
-"${adb_cmd[@]}" exec-out screencap -p > "$EVIDENCE_DIR/screenshot.png" || true
 "${adb_cmd[@]}" shell dumpsys activity top > "$EVIDENCE_DIR/dumpsys-activity-top.txt" 2>&1 || true
 "${adb_cmd[@]}" shell dumpsys package "$APP_ID" > "$EVIDENCE_DIR/dumpsys-package.txt" 2>&1 || true
 cp "$FIXTURE" "$EVIDENCE_DIR/fixture.pdb"

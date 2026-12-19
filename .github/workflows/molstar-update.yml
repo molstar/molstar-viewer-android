@@ -96,10 +96,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # A branch pushed with GITHUB_TOKEN does not start another workflow, so the
-      # runtime gate cannot be delegated to ci.yml and runs here instead. A branch
-      # and pull request are created only after the candidate has actually opened a
-      # structure file on a device.
+      # A push with GITHUB_TOKEN does not start another workflow. Verify the
+      # candidate here before pushing the new runtime to main.
       - name: Verify the candidate on an emulator
         if: steps.check.outputs.available == 'true'
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
@@ -109,7 +107,7 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none
           disable-animations: true
           script: bash scripts/ci/emulator-smoke.sh candidate release
 

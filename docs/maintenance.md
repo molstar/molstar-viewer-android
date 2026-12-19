@@ -34,10 +34,16 @@ bash scripts/release/prepare-release.sh
 ```
 
 `emulator-smoke.sh` runs the same adb gate as the device scripts against any attached
-emulator or device. CI runs it on a headless API 36 emulator, where SwiftShader supplies
-the OpenGL ES 3.0 that Mol*'s WebGL2 renderer needs. It confirms that the Viewer reaches
-`ready` and that a real structure file completes loading through an Android intent, but it
-does not replace approval on a physical device before a stable release.
+emulator or device. CI runs a headless API 36 emulator with `-gpu swiftshader`.
+On API 36 emulators the script temporarily selects ANGLE for the tested package
+and restores the previous driver settings on exit. The default GLES translator
+can leave the viewport blank even after the Viewer reports a successful file load.
+Use `EMULATOR_ANGLE=0` to reproduce the default driver behavior.
+
+The gate checks for `ready`, file completion through an Android intent, Viewer
+errors and WebGL framebuffer failures. Inspect `screenshot.png` alongside
+`logcat-app.txt` when diagnosing a failure. A stable release still requires
+approval on a physical device.
 
 Automated upstream preparation is restricted to `app/src/main/assets/viewer/vendor/molstar/**`.
 

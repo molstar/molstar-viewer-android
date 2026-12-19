@@ -108,8 +108,8 @@ jobs:
           api-level: 36
           target: google_apis
           arch: x86_64
-          # Mol* needs WebGL2, which SwiftShader provides through OpenGL ES 3.0.
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none
+          # Guest ANGLE uses SwiftShader's Vulkan backend for WebGL2.
+          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot -camera-back none -camera-front none
           disable-animations: true
           script: bash scripts/ci/emulator-smoke.sh candidate debug
 

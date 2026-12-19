@@ -31,6 +31,7 @@ fi
 }
 
 export APP_ID
+export EMULATOR_ANGLE="${EMULATOR_ANGLE:-1}"
 export EVIDENCE_DIR="${EVIDENCE_DIR:-$ROOT/artifacts/emulator-smoke}"
 # Software rendering needs more headroom than a physical device.
 export WAIT_SECONDS="${WAIT_SECONDS:-120}"
