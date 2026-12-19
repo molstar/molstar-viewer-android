@@ -42,7 +42,7 @@ This repository documents only the Android-specific behavior:
 
 ## Build
 
-Requirements: Node.js 24.x, npm 11 or newer, JDK 17, Android SDK platform 36, and build-tools 36.0.0.
+Build with Node.js 24.x, npm 11 or newer, JDK 17, Android SDK platform 37.0 and build-tools 36.0.0.
 
 ```bash
 git clone https://github.com/molstar/molstar-viewer-android.git

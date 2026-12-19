@@ -149,11 +149,11 @@ check_association no VIEW -d content://example/42 -t application/pdf
 check_association no SEND -t image/jpeg
 check_association no VIEW -d https://example.org/model.pdb -t chemical/x-pdb
 
-# The API 36 emulator's default GLES translator rejects the Viewer's depth and
+# The API 36 and 37 emulators' default GLES translator rejects the Viewer's depth and
 # stencil attachments. ANGLE in the guest renders them over SwiftShader Vulkan.
 if [[ "${EMULATOR_ANGLE:-0}" == 1 ]] &&
    grep -Fq '[ro.kernel.qemu]: [1]' "$EVIDENCE_DIR/device-getprop.txt" &&
-   grep -Fq '[ro.build.version.sdk]: [36]' "$EVIDENCE_DIR/device-getprop.txt"; then
+   grep -Fq -e '[ro.build.version.sdk]: [36]' -e '[ro.build.version.sdk]: [37]' "$EVIDENCE_DIR/device-getprop.txt"; then
   old_packages="$("${adb_cmd[@]}" shell settings get global angle_gl_driver_selection_pkgs | tr -d '\r')"
   old_drivers="$("${adb_cmd[@]}" shell settings get global angle_gl_driver_selection_values | tr -d '\r')"
   restore_angle=1

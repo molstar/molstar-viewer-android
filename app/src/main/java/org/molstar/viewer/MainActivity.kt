@@ -1,7 +1,6 @@
 package org.molstar.viewer
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -14,8 +13,6 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.ViewGroup
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -28,13 +25,21 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var rootView: FrameLayout
     private lateinit var webView: WebView
     private lateinit var assetLoader: WebViewAssetLoader
@@ -47,6 +52,22 @@ class MainActivity : Activity() {
     private var lastSystemInsets = "unapplied"
     @Volatile private var currentSystemTheme = "light"
     private val pendingCommands = ArrayDeque<JSONObject>()
+
+    private val navigateBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = webView.goBack()
+    }
+
+    private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val callback = webFileChooserCallback
+        webFileChooserCallback = null
+        val selected = result.data?.clipData?.uris().orEmpty()
+        val files = when {
+            result.resultCode != RESULT_OK -> null
+            selected.isNotEmpty() -> selected.toTypedArray()
+            else -> WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+        }
+        callback?.onReceiveValue(files)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +97,7 @@ class MainActivity : Activity() {
             )
             .build()
 
+        onBackPressedDispatcher.addCallback(this, navigateBack)
         createWebView(savedInstanceState)
         handleIncomingIntent(intent)
     }
@@ -131,7 +153,7 @@ class MainActivity : Activity() {
                         )
                     }
                     return try {
-                        startActivityForResult(intent, REQUEST_WEB_FILE_CHOOSER)
+                        fileChooser.launch(intent)
                         true
                     } catch (error: ActivityNotFoundException) {
                         Log.e(TAG, "No Android file picker is available", error)
@@ -169,6 +191,10 @@ class MainActivity : Activity() {
                     return true
                 }
 
+                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                    navigateBack.isEnabled = view.canGoBack()
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     Log.d(TAG, "Viewer page loaded: $url")
                 }
@@ -193,6 +219,7 @@ class MainActivity : Activity() {
                     }
                 }
 
+                @RequiresApi(Build.VERSION_CODES.O)
                 override fun onRenderProcessGone(
                     view: WebView,
                     detail: RenderProcessGoneDetail,
@@ -214,46 +241,18 @@ class MainActivity : Activity() {
         if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(ViewerContract.ENTRYPOINT)
         }
+        navigateBack.isEnabled = webView.canGoBack()
     }
 
     private fun applySystemBarInsets(container: FrameLayout) {
-        container.setOnApplyWindowInsetsListener { target, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(
-                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
-                )
-                target.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                lastSystemInsets = "${bars.left},${bars.top},${bars.right},${bars.bottom}"
-                Log.d(TAG, "Applied host insets: $lastSystemInsets")
-                WindowInsets.CONSUMED
-            } else {
-                @Suppress("DEPRECATION")
-                val left = insets.systemWindowInsetLeft
-                val top = insets.systemWindowInsetTop
-                val right = insets.systemWindowInsetRight
-                val bottom = insets.systemWindowInsetBottom
-                target.setPadding(left, top, right, bottom)
-                lastSystemInsets = "$left,$top,$right,$bottom"
-                Log.d(TAG, "Applied legacy host insets: $lastSystemInsets")
-                @Suppress("DEPRECATION")
-                insets.consumeSystemWindowInsets()
-            }
-        }
-    }
-
-    @Deprecated("Retained for a dependency-light bootstrap project")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_WEB_FILE_CHOOSER) {
-            val callback = webFileChooserCallback
-            webFileChooserCallback = null
-            val selected = data?.clipData?.uris().orEmpty()
-            val result = when {
-                resultCode != RESULT_OK -> null
-                selected.isNotEmpty() -> selected.toTypedArray()
-                else -> WebChromeClient.FileChooserParams.parseResult(resultCode, data)
-            }
-            callback?.onReceiveValue(result)
+        ViewCompat.setOnApplyWindowInsetsListener(container) { target, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+            target.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            lastSystemInsets = "${bars.left},${bars.top},${bars.right},${bars.bottom}"
+            Log.d(TAG, "Applied host insets: $lastSystemInsets")
+            WindowInsetsCompat.CONSUMED
         }
     }
 
@@ -410,7 +409,7 @@ class MainActivity : Activity() {
     }
 
     private fun showRecoveryDialog(message: String) {
-        if (isFinishing || (Build.VERSION.SDK_INT >= 17 && isDestroyed)) return
+        if (isFinishing || isDestroyed) return
         recoveryDialog?.dismiss()
         recoveryDialog = AlertDialog.Builder(this)
             .setTitle("Viewer unavailable")
@@ -422,11 +421,7 @@ class MainActivity : Activity() {
     }
 
     private fun showDiagnostics() {
-        val webViewVersion = if (Build.VERSION.SDK_INT >= 26) {
-            WebView.getCurrentWebViewPackage()?.versionName ?: "unknown"
-        } else {
-            "unavailable below Android 8"
-        }
+        val webViewVersion = WebViewCompat.getCurrentWebViewPackage(this)?.versionName ?: "unknown"
         val message = buildString {
             appendLine("ready=$viewerReady")
             appendLine("bootFailed=$viewerBootFailed")
@@ -476,31 +471,9 @@ class MainActivity : Activity() {
 
     private fun updateSystemBarAppearance(theme: String) {
         val lightBars = theme == "light"
-        if (Build.VERSION.SDK_INT >= 30) {
-            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (lightBars) mask else 0, mask)
-        } else {
-            @Suppress("DEPRECATION")
-            var flags = window.decorView.systemUiVisibility
-            if (Build.VERSION.SDK_INT >= 23) {
-                @Suppress("DEPRECATION")
-                flags = if (lightBars) {
-                    flags or android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                } else {
-                    flags and android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-                }
-            }
-            if (Build.VERSION.SDK_INT >= 26) {
-                @Suppress("DEPRECATION")
-                flags = if (lightBars) {
-                    flags or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-                } else {
-                    flags and android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
-                }
-            }
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = flags
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightBars
+            isAppearanceLightNavigationBars = lightBars
         }
     }
 
@@ -531,11 +504,6 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    @Deprecated("Uses WebView history only for local application navigation")
-    override fun onBackPressed() {
-        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
-    }
-
     private fun toast(message: String) =
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
@@ -560,9 +528,8 @@ class MainActivity : Activity() {
                                 flushPendingCommands()
                             }
                             "command-completed" -> {
-                                val commandType = payload?.optString("type")
-                                if (commandType == "open-files") {
-                                    cleanupImportBatch(payload?.optString("batchId"))
+                                if (payload?.optString("type") == "open-files") {
+                                    cleanupImportBatch(payload.optString("batchId"))
                                     toast("File loading completed")
                                 }
                             }
@@ -588,6 +555,5 @@ class MainActivity : Activity() {
 
     companion object {
         private const val TAG = "MolstarAndroid"
-        private const val REQUEST_WEB_FILE_CHOOSER = 1002
     }
 }

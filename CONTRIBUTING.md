@@ -4,7 +4,7 @@ Changes should preserve the central boundary: Mol* remains the molecular product
 
 ## Setup
 
-Requirements: Node.js 24.x, npm 11 or newer, JDK 17, Android SDK platform 36, build-tools 36.0.0, Git, Bash, and standard Unix tools.
+Install Node.js 24.x, npm 11 or newer, JDK 17, Android SDK platform 37.0, build-tools 36.0.0, Git, Bash, and standard Unix tools.
 
 ```bash
 git clone <repository-url>
@@ -15,7 +15,7 @@ export ANDROID_SDK_ROOT=/path/to/Android/Sdk
 bash scripts/verify.sh
 ```
 
-Build a candidate debug APK with:
+Both the local verification build and the CI build run Android Lint for the selected variant and unit tests for its channel. To build a candidate debug APK, run
 
 ```bash
 bash scripts/ci/build-channel.sh candidate debug

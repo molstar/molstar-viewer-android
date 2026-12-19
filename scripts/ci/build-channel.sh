@@ -46,7 +46,7 @@ TASK=":app:assemble$VARIANT"
 # channel's debug unit tests.
 TEST_TASK=":app:test${CHANNEL_CAP}DebugUnitTest"
 
-./gradlew --no-daemon "$TEST_TASK" "$TASK"
+./gradlew --no-daemon ":app:lint$VARIANT" "$TEST_TASK" "$TASK"
 
 METADATA="$ROOT/app/build/outputs/apk/$CHANNEL/$BUILD_TYPE/output-metadata.json"
 [[ -s "$METADATA" ]] || {
@@ -110,7 +110,7 @@ fi
 
 APK_SHA256="$(sha256sum "$ARTIFACT_OUTPUT_DIR/$ARTIFACT_APK" | awk '{print $1}')"
 SOURCE_HEAD="$(git rev-parse HEAD)"
-SOURCE_TREE="$(git rev-parse HEAD^{tree})"
+SOURCE_TREE="$(git rev-parse 'HEAD^{tree}')"
 SOURCE_DIRTY=false
 if [[ -n "$(git status --porcelain)" ]]; then
   SOURCE_DIRTY=true

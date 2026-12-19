@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-ANDROID_PLATFORM="${ANDROID_PLATFORM:-android-36}"
+ANDROID_PLATFORM="${ANDROID_PLATFORM:-android-37.0}"
 ANDROID_BUILD_TOOLS="${ANDROID_BUILD_TOOLS:-36.0.0}"
 
 # shellcheck source=scripts/lib/android-env.sh

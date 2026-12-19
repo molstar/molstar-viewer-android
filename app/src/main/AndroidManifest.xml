@@ -5,6 +5,7 @@
     <application
         android:allowBackup="true"
         android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="false"
         android:label="${appLabel}"
         android:supportsRtl="true"

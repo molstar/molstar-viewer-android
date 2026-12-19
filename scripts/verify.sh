@@ -127,8 +127,8 @@ grep -q 'viewer.loadFiles(files)' "$BRIDGE"
 grep -q "'open-files'" "$BRIDGE"
 grep -q 'WebViewAssetLoader' "$MAIN"
 grep -q 'onShowFileChooser' "$MAIN"
-grep -q 'WindowInsets.Type.systemBars()' "$MAIN"
-grep -q 'WindowInsets.Type.displayCutout()' "$MAIN"
+grep -q 'WindowInsetsCompat.Type.systemBars()' "$MAIN"
+grep -q 'WindowInsetsCompat.Type.displayCutout()' "$MAIN"
 grep -q 'private lateinit var rootView: FrameLayout' "$MAIN"
 grep -q 'rootView.addView(webView)' "$MAIN"
 grep -q 'getSystemTheme' "$MAIN"
@@ -148,7 +148,7 @@ if grep -q 'Starting Mol\*' "$INDEX"; then
   exit 1
 fi
 grep -q 'android.intent.action.SEND_MULTIPLE' "$MANIFEST"
-grep -q 'android:label="${appLabel}"' "$MANIFEST"
+grep -Fq "android:label=\"\${appLabel}\"" "$MANIFEST"
 grep -q 'create("stable")' "$BUILD"
 grep -q 'create("candidate")' "$BUILD"
 grep -q 'applicationIdSuffix = ".candidate"' "$BUILD"
@@ -180,7 +180,8 @@ if grep -q 'onCreateOptionsMenu' "$MAIN"; then
   echo 'persistent Android options menu must remain absent' >&2
   exit 1
 fi
-if find . -path './.git' -prune -o -type f \( -name '*.jks' -o -name '*.keystore' \) -print | grep -q .; then
+keystore="$(find . -path './.git' -prune -o -type f \( -name '*.jks' -o -name '*.keystore' \) -print -quit)"
+if [[ -n "$keystore" ]]; then
   echo 'keystore files must not be tracked or stored in the repository' >&2
   exit 1
 fi
@@ -220,12 +221,12 @@ if [[ "$do_build" == "1" ]]; then
   # Unit tests need the SDK, so they run with the build rather than in the
   # static pass. They cover the transport rules that decide file names and which
   # directory may be deleted.
-  ./gradlew --no-daemon ":app:test${unit_test_variant}UnitTest"
+  ./gradlew --no-daemon ":app:lint$VERIFY_VARIANT" ":app:test${unit_test_variant}UnitTest"
   TEST_RESULTS="app/build/test-results/test${unit_test_variant}UnitTest"
-  [[ -d "$TEST_RESULTS" ]] && ls "$TEST_RESULTS"/*.xml >/dev/null 2>&1 || {
+  if ! compgen -G "$TEST_RESULTS/*.xml" >/dev/null; then
     echo "no unit test results were produced in $TEST_RESULTS" >&2
     exit 1
-  }
+  fi
   ./gradlew --no-daemon ":app:assemble$VERIFY_VARIANT"
   APK="$(find "app/build/outputs/apk/$variant_path" -maxdepth 1 -type f -name '*.apk' -print -quit 2>/dev/null || true)"
   [[ -n "$APK" && -s "$APK" ]] || { echo "$VERIFY_VARIANT APK was not produced" >&2; exit 1; }

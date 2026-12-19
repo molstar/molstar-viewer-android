@@ -55,12 +55,12 @@ if (hasAnySigningValue && !hasCompleteSigning) {
 
 android {
     namespace = "org.molstar.viewer"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "org.molstar.viewer"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         versionCode = configuredVersionCode
         versionName = configuredVersionName
         manifestPlaceholders["appLabel"] = "Mol* Viewer"
@@ -109,6 +109,8 @@ android {
 }
 
 dependencies {
-    implementation("androidx.webkit:webkit:1.16.0")
+    implementation("androidx.activity:activity:1.13.1")
+    implementation("androidx.core:core:1.20.0")
+    implementation("androidx.webkit:webkit:1.18.0")
     testImplementation("junit:junit:4.13.2")
 }

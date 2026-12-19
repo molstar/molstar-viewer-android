@@ -35,7 +35,7 @@ bash scripts/release/prepare-release.sh
 
 `emulator-smoke.sh` runs the same adb gate as the device scripts against any attached
 emulator or device. CI runs a headless API 36 emulator with `-gpu swiftshader`.
-On API 36 emulators the script temporarily selects ANGLE for the tested package
+On API 36 and 37 emulators the script temporarily selects ANGLE for the tested package
 and restores the previous driver settings on exit. The default GLES translator
 can leave the viewport blank even after the Viewer reports a successful file load.
 Use `EMULATOR_ANGLE=0` to reproduce the default driver behavior.
