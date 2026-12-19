@@ -87,8 +87,7 @@ class MainActivity : ComponentActivity() {
         applySystemBarInsets(rootView)
         rootView.requestApplyInsets()
 
-        viewerFilesDir = File(cacheDir, "molstar-native-files")
-        resetNativeFileTransportDirectory()
+        viewerFilesDir = createTransportDirectory()
         assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .addPathHandler(
@@ -302,11 +301,11 @@ class MainActivity : ComponentActivity() {
      * Mol* remains the sole authority for format detection, decompression, and multi-file pairing.
      */
     private fun importAndOpen(uris: List<Uri>, singleFileType: String?) {
+        val batchId = UUID.randomUUID().toString()
+        val batchDir = File(viewerFilesDir, batchId)
         Thread {
-            val batchId = UUID.randomUUID().toString()
-            val batchDir = File(viewerFilesDir, batchId)
             runCatching {
-                require(batchDir.mkdirs()) { "Cannot create native file transport directory" }
+                require(batchDir.mkdir()) { "Cannot create native file transport directory" }
                 val files = JSONArray()
                 uris.forEachIndexed { index, uri ->
                     // Metadata queries can be denied even when the stream is readable.
@@ -335,6 +334,10 @@ class MainActivity : ComponentActivity() {
                 ViewerContract.openFiles(batchId, files)
             }.onSuccess { command ->
                 runOnUiThread {
+                    if (isDestroyed || isFinishing) {
+                        batchDir.deleteRecursively()
+                        return@runOnUiThread
+                    }
                     val queued = !viewerReady
                     dispatch(command)
                     val count = uris.size
@@ -351,13 +354,19 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun resetNativeFileTransportDirectory() {
-        if (viewerFilesDir.exists() && !viewerFilesDir.deleteRecursively()) {
-            Log.w(TAG, "Could not fully clear stale native file transport data")
+    // Activity lifecycle callbacks run on the main thread. Only the first instance
+    // may remove directories left behind by an earlier process.
+    private fun createTransportDirectory(): File {
+        val root = File(cacheDir, "molstar-native-files")
+        if (!transportInitialized) {
+            if (root.exists() && !root.deleteRecursively()) {
+                Log.w(TAG, "Could not fully clear stale native file transport data")
+            }
+            transportInitialized = true
         }
-        require(viewerFilesDir.mkdirs() || viewerFilesDir.isDirectory) {
-            "Cannot initialize native file transport directory"
-        }
+        val directory = File(root, UUID.randomUUID().toString())
+        require(directory.mkdirs()) { "Cannot create native file transport directory" }
+        return directory
     }
 
     private fun queryDisplayName(uri: Uri): String? {
@@ -499,6 +508,7 @@ class MainActivity : ComponentActivity() {
         webFileChooserCallback = null
         recoveryDialog?.dismiss()
         recoveryDialog = null
+        viewerFilesDir.deleteRecursively()
         webView.removeJavascriptInterface("MolAndroid")
         webView.destroy()
         super.onDestroy()
@@ -554,6 +564,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private var transportInitialized = false
         private const val TAG = "MolstarAndroid"
     }
 }

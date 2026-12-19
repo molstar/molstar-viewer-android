@@ -41,8 +41,8 @@ const release = {
   tag,
   title: `Mol* Viewer for Android ${artifact.versionName}`,
   targetCommit: artifact.sourceHead,
-  artifactManifest: path.relative(outputDir, artifactManifestPath),
-  apkFile: path.relative(outputDir, path.join(path.dirname(artifactManifestPath), artifact.apkFile)),
+  artifactManifest: path.basename(artifactManifestPath),
+  apkFile: artifact.apkFile,
   apkSha256: artifact.apkSha256,
   applicationId: artifact.applicationId,
   versionCode: artifact.versionCode,
@@ -50,7 +50,10 @@ const release = {
   molstarVersion: artifact.molstarVersion,
   certificateSha256: artifact.certificateSha256,
 };
-fs.mkdirSync(outputDir, { recursive: true });
+// GitHub Release assets are downloaded into one flat directory.
+for (const name of [release.apkFile, release.artifactManifest]) {
+  fs.copyFileSync(path.join(path.dirname(artifactManifestPath), name), path.join(outputDir, name));
+}
 fs.writeFileSync(path.join(outputDir, 'release-manifest.json'), `${JSON.stringify(release, null, 2)}\n`);
 const notes = `# ${release.title}\n\n` +
   `- Mol* runtime: ${release.molstarVersion}\n` +
@@ -63,7 +66,9 @@ fs.writeFileSync(path.join(outputDir, 'release-notes.md'), notes);
 NODE
 (
   cd "$RELEASE_OUTPUT_DIR"
-  sha256sum release-manifest.json release-notes.md stable-artifact/* > RELEASE_SHA256SUMS
+  apk="$(node -p 'require("./release-manifest.json").apkFile')"
+  sha256sum "$apk" artifact-manifest.json > SHA256SUMS
+  sha256sum "$apk" artifact-manifest.json SHA256SUMS release-manifest.json release-notes.md > RELEASE_SHA256SUMS
 )
 
 cat <<STATUS

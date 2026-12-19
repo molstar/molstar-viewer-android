@@ -126,8 +126,12 @@ jobs:
           git add app/src/main/assets/viewer/vendor/molstar
           git diff --cached --quiet && { echo 'No update changes were staged' >&2; exit 1; }
           git commit -s -m "chore: update Molstar to $TARGET_VERSION"
-          # main may have moved while the candidate was building and verifying.
-          git pull --rebase origin main
+          # A concurrent push must cause a fresh verification on the new base.
+          expected_tree="$(node -p 'require(process.argv[1]).resultTree' "$RUNNER_TEMP/molstar-update/update-report.json")"
+          [[ "$(git rev-parse 'HEAD^{tree}')" == "$expected_tree" ]] || {
+            echo "Candidate tree changed after verification" >&2
+            exit 1
+          }
           git push origin HEAD:main
           {
             echo "## Molstar updated to \`$TARGET_VERSION\`"

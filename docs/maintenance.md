@@ -11,7 +11,9 @@ bash scripts/verify.sh
 
 The synchronization script downloads the npm release, replaces the complete prebuilt Viewer runtime, records provenance, and regenerates checksums. Do not edit vendored files by hand.
 
-The compatibility checks cover only the public surface required by the host: `Viewer.create`, `viewer.loadFiles`, and the default and dark stylesheets. Nothing else in the Viewer API is used, so nothing else has to keep working for an update to be safe.
+When upgrading Mol*, check `Viewer.create`, `viewer.loadFiles`, the default and dark stylesheets, the `plugin.dataFormats.extensions` registry and the `plugin.events.log` subscription. The emulator opens a PDB without a filename suffix to exercise MIME recovery.
+
+The Android launcher uses the [Mol* asterisk](https://molstar.org/) with the [official mark geometry](https://github.com/molstar/molstar/blob/master/apps/struct-viewer/src/favicon.svg) and [blue PWA styling](https://github.com/molstar/molstar/blob/master/data/pwa/logo-144.png).
 
 ## Automation
 
@@ -45,6 +47,8 @@ package-scoped `VIEW` intent, Viewer errors and WebGL framebuffer failures.
 Inspect `associations.txt` for chooser results and `screenshot.png` alongside
 `logcat-app.txt` when diagnosing a failure. A stable release still requires
 approval on a physical device.
+
+A changed candidate tree or a concurrent push to main stops publication. Rerun the update on the new base to verify the combined changes.
 
 Automated upstream preparation is restricted to `app/src/main/assets/viewer/vendor/molstar/**`.
 

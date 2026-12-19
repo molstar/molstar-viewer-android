@@ -135,7 +135,7 @@ grep -q 'getSystemTheme' "$MAIN"
 grep -q 'onConfigurationChanged' "$MAIN"
 grep -q 'Intent.ACTION_SEND_MULTIPLE' "$MAIN"
 grep -q 'ViewerContract.openFiles' "$MAIN"
-grep -q 'resetNativeFileTransportDirectory' "$MAIN"
+grep -q 'createTransportDirectory' "$MAIN"
 grep -q 'fun openFiles' "$CONTRACT"
 grep -q 'layoutShowLog: false' "$CUSTOM"
 if grep -q 'viewportShowExpand' "$CUSTOM"; then

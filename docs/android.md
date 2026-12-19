@@ -20,6 +20,8 @@ For files opened or shared from another app, the Viewer can recover a missing fi
 
 Select related files together in the Android picker or share them as one batch. Each file keeps its own metadata. A shared MIME type only supplies missing information for a single file.
 
+Open a saved session (`.molj` or `.molx`) on its own. When opening from Android, the app checks the batch before loading and asks you to separate sessions from other files. After restoring the session, you can add structures.
+
 ## Touch controls
 
 Mol* handles the canvas directly. Touch gestures such as one-finger rotation, two-finger translation, and pinch zoom follow the upstream Viewer documentation.

@@ -46,7 +46,7 @@
         if (descriptors.length === 0) throw new Error('No native files were provided');
         if (typeof File !== 'function') throw new Error('This WebView does not support File objects');
 
-        return Promise.all(descriptors.map(async (descriptor, index) => {
+        const entries = descriptors.map((descriptor, index) => {
             const url = String(descriptor && descriptor.url || '');
             const type = String(descriptor && descriptor.type || '');
             const name = nativeFileName(
@@ -54,6 +54,22 @@
             );
             if (!url) throw new Error(`Native file ${index + 1} has no transport URL`);
 
+            return { url, name, type };
+        });
+        const extensions = viewer.plugin?.dataFormats?.extensions;
+        for (const { name } of entries) {
+            if (/\.mol[jx]$/i.test(name)) {
+                if (entries.length > 1) throw new Error('Open each Mol* session separately, then add other files.');
+                continue;
+            }
+            if (/\.zip$/i.test(name)) continue;
+            const suffix = name.replace(/\.gz$/i, '').split('.').pop().toLowerCase();
+            if (extensions && !extensions.has(suffix)) {
+                throw new Error(`Unsupported file type for '${name}'. Check the filename extension.`);
+            }
+        }
+
+        return Promise.all(entries.map(async ({ url, name, type }) => {
             const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
             if (!response.ok) {
                 throw new Error(`Could not read native file '${name}' (${response.status})`);
@@ -71,8 +87,22 @@
             throw new Error('The bundled Mol* Viewer does not expose loadFiles()');
         }
         const files = await materializeNativeFiles(payload);
-        await viewer.loadFiles(files);
+        // Upstream may log a parser failure and still resolve loadFiles.
+        let failed = false;
+        const subscription = viewer.plugin?.events?.log?.subscribe(entry => {
+            if (entry.type === 'error' || (entry.type === 'warning' && entry.message.startsWith('OpenFiles:'))) {
+                failed = true;
+            }
+        });
+        try {
+            await viewer.loadFiles(files);
+            if (failed) throw new Error('Mol* could not open one or more files. Check their contents and format.');
+        } finally {
+            subscription?.unsubscribe();
+        }
     }
+
+    let pendingLoad = Promise.resolve();
 
     async function dispatch(command) {
         if (!viewer) throw new Error('Viewer is not ready');
@@ -83,7 +113,10 @@
         emit('command-started', { type, batchId });
         try {
             if (type !== 'open-files') throw new Error(`Unsupported command: ${String(type)}`);
-            await loadNativeFiles(payload);
+            // Keep simultaneous Android requests from observing each other's parser errors.
+            const load = pendingLoad.then(() => loadNativeFiles(payload));
+            pendingLoad = load.catch(() => {});
+            await load;
             emit('command-completed', { type, batchId });
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);

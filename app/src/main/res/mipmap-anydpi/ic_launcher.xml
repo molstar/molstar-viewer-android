@@ -5,5 +5,5 @@
             <solid android:color="@color/launcher_background" />
         </shape>
     </item>
-    <item android:drawable="@drawable/ic_molecule" />
+    <item android:drawable="@drawable/ic_molstar" />
 </layer-list>

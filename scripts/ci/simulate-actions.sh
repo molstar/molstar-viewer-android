@@ -37,6 +37,22 @@ RELEASE_OUTPUT_DIR="$SIM_OUTPUT_DIR/release" RELEASE_REQUIRE_MAIN=0 \
 PUBLISH_DRY_RUN=1 bash scripts/release/publish-github-release.sh \
   "$SIM_OUTPUT_DIR/release/release-manifest.json"
 
+# Verify using only the assets a user receives, without the build directory.
+node --input-type=module - "$SIM_OUTPUT_DIR/release/publish-plan.json" "$TMP/download" <<'NODE'
+import fs from 'node:fs';
+import path from 'node:path';
+const [plan, dir] = process.argv.slice(2);
+fs.mkdirSync(dir);
+for (const file of JSON.parse(fs.readFileSync(plan, 'utf8')).assets) {
+  fs.copyFileSync(file, path.join(dir, path.basename(file)), fs.constants.COPYFILE_EXCL);
+}
+NODE
+(
+  cd "$TMP/download"
+  sha256sum -c RELEASE_SHA256SUMS
+  sha256sum -c SHA256SUMS
+)
+
 CURRENT_VERSION="$(tr -d '[:space:]' < app/src/main/assets/viewer/vendor/molstar/VERSION)"
 node scripts/automation/check-molstar-update.mjs --target "$CURRENT_VERSION" \
   --output "$SIM_OUTPUT_DIR/no-update-check.json" >/dev/null

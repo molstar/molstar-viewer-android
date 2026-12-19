@@ -12,7 +12,8 @@ WAIT_SECONDS="${WAIT_SECONDS:-45}"
 KEEP_DEVICE_FIXTURE="${KEEP_DEVICE_FIXTURE:-0}"
 UTC="$(date -u +%Y%m%dT%H%M%SZ)"
 EVIDENCE_DIR="${EVIDENCE_DIR:-$HOME/Downloads/molstar-android-viewer-device-results/device-smoke-$UTC}"
-REMOTE_NAME="molstar-android-smoke-$UTC.pdb"
+# Require MIME-based name recovery against the actual bundled format registry.
+REMOTE_NAME="molstar-android-smoke-$UTC"
 REMOTE_PATH="/sdcard/Download/$REMOTE_NAME"
 MEDIA_URI=""
 

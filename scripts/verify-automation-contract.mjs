@@ -53,6 +53,8 @@ requireMatch(ciWorkflow.includes('contents: read'), 'CI workflow must remain rea
 requireMatch(ciWorkflow.includes('scripts/ci/build-channel.sh candidate debug'), 'CI must build the bounded candidate debug artifact');
 requireMatch(updateWorkflow.includes("cron: '17 3 * * 1'"), 'scheduled Molstar update cadence is missing');
 requireMatch(updateWorkflow.includes('contents: write'), 'update workflow cannot push the verified update');
+requireMatch(updateWorkflow.includes('resultTree') && !/git (?:pull|rebase|merge)\b/.test(updateWorkflow),
+    'the verified tree must reach main without rebasing');
 requireMatch(!updateWorkflow.includes('pull-requests:'), 'update workflow must not hold pull request permission it no longer uses');
 requireMatch(updateWorkflow.includes('scripts/ci/emulator-smoke.sh'), 'update workflow must gate the candidate on the runtime smoke test before pushing to main');
 requireMatch(updateWorkflow.includes('scripts/automation/prepare-molstar-update.sh'), 'update workflow must delegate to the repository update script');

@@ -56,12 +56,23 @@ context.MolBoot = {
         throw new Error(`${type}: ${message}`);
     },
 };
+let listener;
+let parserError = false;
 context.molstar = {
     version: 'bridge-contract-test',
     Viewer: {
         create: async () => ({
-            plugin: { dataFormats: { extensions: new Set(['pdb', 'mmcif', 'sdf', 'bcif', 'future']) } },
-            loadFiles: async files => loadedBatches.push(files),
+            plugin: {
+                dataFormats: { extensions: new Set(['pdb', 'mmcif', 'sdf', 'bcif', 'future', 'map', 'xtc']) },
+                events: { log: { subscribe(fn) {
+                    listener = fn;
+                    return { unsubscribe() { listener = null; } };
+                } } },
+            },
+            loadFiles: async files => {
+                if (parserError) listener({ type: 'error', message: 'parse failed' });
+                loadedBatches.push(files);
+            },
         }),
     },
 };
@@ -122,7 +133,11 @@ async function openFile(name, type) {
 
 assert.equal(await openFile('42', 'chemical/x-pdb'), '42.pdb');
 assert.equal(await openFile('download.bin', 'application/x-bcif'), 'download.bin.bcif');
-assert.equal(await openFile('readme.txt', 'text/plain'), 'readme.txt');
+await assert.rejects(openFile('readme.txt', 'text/plain'), /Unsupported file type/);
+parserError = true;
+await assert.rejects(openFile('broken.pdb', 'chemical/x-pdb'), /could not open/);
+assert.equal(listener, null);
+parserError = false;
 assert.equal(await openFile('model', 'chemical/x-mmcif'), 'model.mmcif');
 assert.equal(await openFile('ligands', 'chemical/x-mdl-sdfile'), 'ligands.sdf');
 assert.equal(await openFile('model.gz', 'application/x-bcif'), 'model.bcif.gz');
@@ -132,6 +147,10 @@ assert.equal(await openFile('archive', 'application/zip'), 'archive.zip');
 assert.equal(await openFile('label', 'chemical/x-future'), 'label.future');
 
 const batchCount = loadedBatches.length;
+for (const names of [['model.pdb', 'saved.molj'], ['a.molx', 'b.molx']]) {
+    const files = names.map(name => ({ name, url: 'https://appassets.androidplatform.net/native-files/test/0' }));
+    await assert.rejects(context.MolApp.dispatch({ type: 'open-files', payload: { files } }), /separately/);
+}
 await assert.rejects(openFile('download', 'chemical/x-unknown'), /Missing file extension/);
 await assert.rejects(openFile('model.gz', 'application/gzip'), /Missing file extension/);
 assert.equal(loadedBatches.length, batchCount);

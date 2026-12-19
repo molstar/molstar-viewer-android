@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mol* mark geometry from molstar/molstar apps/struct-viewer/src/favicon.svg.
+     Blue outline from the official data/pwa/logo-144.png. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <group android:translateX="4" android:translateY="4">
+        <path
+            android:strokeColor="#1784A9"
+            android:strokeWidth="0.8"
+            android:strokeLineJoin="miter"
+            android:pathData="M10.07 3.1h3.86v4.24l3-3 2.73 2.73-3 3h4.24v3.86h-4.24l3 3-2.73 2.73-3-3v4.24h-3.86v-4.24l-3 3-2.73-2.73 3-3H3.1v-3.86h4.24l-3-3 2.73-2.73 3 3z" />
+    </group>
+</vector>
