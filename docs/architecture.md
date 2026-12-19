@@ -50,6 +50,8 @@ Layer 2 supplies:
 
 Native files are copied into a private temporary directory and exposed through `WebViewAssetLoader`. `app-bridge.js` creates browser `File` objects and calls `viewer.loadFiles(files)`.
 
+The manifest scopes Android chooser entries by MIME type. The bridge checks MIME-derived filename suffixes against the running Viewer's `plugin.dataFormats.extensions` set. Existing format extensions take precedence. The host never inspects file contents to select a parser.
+
 ### Layer 3: minimal mobile policy
 
 `customization.js` contains explicit product policy outside both upstream Mol* and the Android bridge. Its only active Viewer option is:

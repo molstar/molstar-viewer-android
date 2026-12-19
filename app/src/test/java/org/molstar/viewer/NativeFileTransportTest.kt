@@ -54,6 +54,49 @@ class NativeFileTransportTest {
     }
 
     @Test
+    fun `recovers missing provider names from a decoded document URI`() {
+        for (label in listOf(null, "", " ", "317", "download")) {
+            assertEquals(
+                "Fold 2.MMCIF.gz",
+                NativeFileTransport.normalizeDisplayName(label, 1, "primary:Download/Fold 2.MMCIF.gz"),
+            )
+        }
+        assertEquals("file-3", NativeFileTransport.normalizeDisplayName("..", 2, "/"))
+        assertEquals("entry", NativeFileTransport.normalizeDisplayName("entry", 0, "128"))
+        assertEquals("fold.cif.gz", NativeFileTransport.normalizeDisplayName("fold.gz", 0, "fold.cif.gz"))
+        assertEquals("fold.gz", NativeFileTransport.normalizeDisplayName("fold.gz", 0, "fold.cif"))
+        assertEquals("fold.bcif", NativeFileTransport.normalizeDisplayName("item.bin", 0, "fold.bcif"))
+    }
+
+    @Test
+    fun `keeps a provider filename ahead of a conflicting URI name`() {
+        assertEquals("model.pdb.gz", NativeFileTransport.normalizeDisplayName("model.pdb.gz", 0, "a.bin"))
+        assertEquals("scene.molx", NativeFileTransport.normalizeDisplayName("scene.molx", 0, "a.zip"))
+    }
+
+    @Test
+    fun `uses a concrete sender type only when provider metadata is generic or absent`() {
+        for (type in listOf(null, "", "*/*", "application/octet-stream", "text/plain")) {
+            assertEquals("chemical/x-pdb", NativeFileTransport.resolveMimeType(type, " Chemical/X-PDB; charset=UTF-8"))
+        }
+        assertEquals("chemical/x-cif", NativeFileTransport.resolveMimeType("chemical/x-cif", "chemical/x-pdb"))
+        assertEquals("text/plain", NativeFileTransport.resolveMimeType("text/plain", "application/octet-stream"))
+        assertEquals("application/gzip", NativeFileTransport.resolveMimeType("application/gzip", null))
+        assertEquals("", NativeFileTransport.resolveMimeType(null, "chemical/*"))
+        assertEquals("", NativeFileTransport.resolveMimeType(null, null))
+    }
+
+    @Test
+    fun `mixed picker hints never hide extension-only formats`() {
+        assertTrue(NativeFileTransport.pickerMimeTypes(listOf(".cif,.pdb", "application/gzip")).isEmpty())
+        assertTrue(NativeFileTransport.pickerMimeTypes(listOf("*/*", "text/plain")).isEmpty())
+        assertEquals(
+            listOf("text/plain", "application/zip"),
+            NativeFileTransport.pickerMimeTypes(listOf("text/plain, application/zip", "text/plain")),
+        )
+    }
+
+    @Test
     fun `always returns one non-blank segment`() {
         val awkward = listOf("", "   ", "/", "\\", "a/b/c", "..\\x", "a\u0001b", "  /tmp/  ")
         for ((index, name) in awkward.withIndex()) {

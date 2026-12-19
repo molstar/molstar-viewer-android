@@ -40,8 +40,9 @@ and restores the previous driver settings on exit. The default GLES translator
 can leave the viewport blank even after the Viewer reports a successful file load.
 Use `EMULATOR_ANGLE=0` to reproduce the default driver behavior.
 
-The gate checks for `ready`, file completion through an Android intent, Viewer
-errors and WebGL framebuffer failures. Inspect `screenshot.png` alongside
+The gate checks Android file associations, `ready`, file completion through a
+package-scoped `VIEW` intent, Viewer errors and WebGL framebuffer failures.
+Inspect `associations.txt` for chooser results and `screenshot.png` alongside
 `logcat-app.txt` when diagnosing a failure. A stable release still requires
 approval on a physical device.
 

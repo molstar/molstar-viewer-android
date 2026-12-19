@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import vm from 'node:vm';
+import assert from 'node:assert/strict';
 
 const events = [];
 const loadedBatches = [];
@@ -10,7 +11,7 @@ const roots = {
 };
 
 const context = {
-    console,
+    console: { ...console, info() {} },
     Blob,
     File,
     Date,
@@ -59,6 +60,7 @@ context.molstar = {
     version: 'bridge-contract-test',
     Viewer: {
         create: async () => ({
+            plugin: { dataFormats: { extensions: new Set(['pdb', 'mmcif', 'sdf', 'bcif', 'future']) } },
             loadFiles: async files => loadedBatches.push(files),
         }),
     },
@@ -103,5 +105,37 @@ if (loadedBatches[0][0].name !== 'density.map.gz' || loadedBatches[0][1].name !=
 if (!events.some(event => event.type === 'command-completed' && event.payload.batchId === 'contract-batch')) {
     throw new Error('native file completion event did not preserve the transport batch id');
 }
+assert.equal(loadedBatches[0][0].type, 'application/gzip');
+assert.equal(loadedBatches[0][1].type, 'application/octet-stream');
+
+async function openFile(name, type) {
+    const url = 'https://appassets.androidplatform.net/native-files/single/0';
+    await context.MolApp.dispatch({
+        type: 'open-files',
+        payload: { batchId: 'single', files: [{ url, name, type }] },
+    });
+    const [file] = loadedBatches.at(-1);
+    assert.equal(file.type, type);
+    assert.equal(await file.text(), `transport:${url}`);
+    return file.name;
+}
+
+assert.equal(await openFile('42', 'chemical/x-pdb'), '42.pdb');
+assert.equal(await openFile('download.bin', 'application/x-bcif'), 'download.bin.bcif');
+assert.equal(await openFile('readme.txt', 'text/plain'), 'readme.txt');
+assert.equal(await openFile('model', 'chemical/x-mmcif'), 'model.mmcif');
+assert.equal(await openFile('ligands', 'chemical/x-mdl-sdfile'), 'ligands.sdf');
+assert.equal(await openFile('model.gz', 'application/x-bcif'), 'model.bcif.gz');
+assert.equal(await openFile('model.PDB.GZ', 'chemical/x-mmcif'), 'model.PDB.GZ');
+assert.equal(await openFile('session.molx', 'application/zip'), 'session.molx');
+assert.equal(await openFile('archive', 'application/zip'), 'archive.zip');
+assert.equal(await openFile('label', 'chemical/x-future'), 'label.future');
+
+const batchCount = loadedBatches.length;
+await assert.rejects(openFile('download', 'chemical/x-unknown'), /Missing file extension/);
+await assert.rejects(openFile('model.gz', 'application/gzip'), /Missing file extension/);
+assert.equal(loadedBatches.length, batchCount);
+assert.equal(events.at(-1).type, 'error');
+assert.equal(events.at(-1).payload.batchId, 'single');
 
 console.log('Native file bridge contract passed.');

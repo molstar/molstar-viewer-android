@@ -13,6 +13,34 @@
         window.dispatchEvent(new CustomEvent('molapp-event', { detail }));
     }
 
+    // Android sometimes supplies a document ID or a label without a suffix.
+    // Use the running Viewer's registry to validate MIME hints, never a second format list.
+    function nativeFileName(name, type, singleFile) {
+        const gzip = name.match(/\.gz$/i)?.[0] || '';
+        const stem = gzip ? name.slice(0, -gzip.length) : name;
+        const suffix = stem.match(/\.([^.]+)$/)?.[1].toLowerCase();
+        if (suffix && suffix !== 'bin' && suffix !== 'txt') return name;
+
+        if (!gzip && (type === 'application/zip' || type === 'application/x-zip-compressed')) {
+            return `${name}.zip`;
+        }
+        const subtype = /^(?:chemical|application|model)\/(?:x-)?([a-z0-9-]+)$/.exec(type)?.[1];
+        const extension = {
+            'mdl-molfile': 'mol',
+            'mdl-sdfile': 'sdf',
+            'gaussian-cube': 'cube',
+            'kinemage': 'kin',
+            'netcdf': 'nc',
+        }[subtype] || subtype;
+        if (extension && viewer.plugin?.dataFormats?.extensions?.has(extension)) {
+            return `${stem}.${extension}${gzip}`;
+        }
+        if (singleFile && !suffix) {
+            throw new Error('Missing file extension. Keep the original name, e.g. model.pdb or model.cif.gz.');
+        }
+        return name;
+    }
+
     async function materializeNativeFiles(payload) {
         const descriptors = Array.isArray(payload && payload.files) ? payload.files : [];
         if (descriptors.length === 0) throw new Error('No native files were provided');
@@ -20,8 +48,10 @@
 
         return Promise.all(descriptors.map(async (descriptor, index) => {
             const url = String(descriptor && descriptor.url || '');
-            const name = String(descriptor && descriptor.name || `file-${index + 1}`);
             const type = String(descriptor && descriptor.type || '');
+            const name = nativeFileName(
+                String(descriptor && descriptor.name || `file-${index + 1}`), type, descriptors.length === 1,
+            );
             if (!url) throw new Error(`Native file ${index + 1} has no transport URL`);
 
             const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });

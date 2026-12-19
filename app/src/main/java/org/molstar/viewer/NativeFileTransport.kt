@@ -19,10 +19,50 @@ object NativeFileTransport {
      * browser file name. Meaningful extensions, including inner ones such as
      * `.pdb.gz`, are preserved because Mol* selects its parser from them.
      */
-    fun normalizeDisplayName(name: String, index: Int): String {
-        val leaf = name.substringAfterLast('/').substringAfterLast('\\')
-        val normalized = leaf.replace(CONTROL_CHARACTERS, "_").trim()
-        return normalized.ifBlank { "file-${index + 1}" }
+    fun normalizeDisplayName(name: String?, index: Int, uriSegment: String? = null): String {
+        val display = cleanLeaf(name)
+        val uriName = cleanLeaf(uriSegment)
+        // Some providers return a label or document ID but expose the filename in the URI.
+        if (!hasFormatSuffix(display) && hasFormatSuffix(uriName)) {
+            if (!display.endsWith(".gz", true) || uriName.endsWith(".gz", true)) return uriName
+        }
+        return display.ifBlank { uriName }.ifBlank { "file-${index + 1}" }
+    }
+
+    private fun cleanLeaf(value: String?): String = value.orEmpty()
+        .substringAfterLast('/').substringAfterLast('\\')
+        .replace(CONTROL_CHARACTERS, "_").trim()
+        .takeUnless { it == "." || it == ".." }.orEmpty()
+
+    private fun hasFormatSuffix(name: String): Boolean {
+        val stem = if (name.endsWith(".gz", ignoreCase = true)) name.dropLast(3) else name
+        return when (stem.substringAfterLast('.', "").lowercase()) {
+            "", "bin", "txt" -> false
+            else -> true
+        }
+    }
+
+    /** A share's type describes the whole selection and can be a wildcard. */
+    fun resolveMimeType(providerType: String?, singleFileType: String?): String {
+        val provider = concreteType(providerType)
+        val sender = concreteType(singleFileType)
+        return when {
+            provider.isEmpty() -> sender
+            sender.isEmpty() || sender == "application/octet-stream" -> provider
+            provider == "application/octet-stream" || provider == "text/plain" -> sender
+            else -> provider
+        }
+    }
+
+    private fun concreteType(value: String?): String = value.orEmpty()
+        .substringBefore(';').trim().lowercase()
+        .takeIf { '/' in it && '*' !in it }.orEmpty()
+
+    // Android's picker cannot express a union of MIME types and filename extensions.
+    fun pickerMimeTypes(acceptTypes: List<String>): List<String> {
+        val types = acceptTypes.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+        if (types.any { '/' !in it || it.startsWith('.') || it == "*/*" }) return emptyList()
+        return types.distinct()
     }
 
     /**

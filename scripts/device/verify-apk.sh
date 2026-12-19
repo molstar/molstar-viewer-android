@@ -125,6 +125,30 @@ printf 'DEVICE_SERIAL=%s\n' "$serial"
 "${adb_cmd[@]}" shell getprop > "$EVIDENCE_DIR/device-getprop.txt"
 "${adb_cmd[@]}" shell dumpsys webviewupdate > "$EVIDENCE_DIR/webview-provider.txt" 2>&1 || true
 "${adb_cmd[@]}" install -r "$APK_PATH" | tee "$EVIDENCE_DIR/adb-install.txt"
+
+# Resolve through the installed manifest. An explicit component would bypass the chooser.
+check_association() {
+  local expected="$1" action="$2" result matched=no
+  shift 2
+  result="$("${adb_cmd[@]}" shell cmd package query-activities --brief --components \
+    -a "android.intent.action.$action" -p "$APP_ID" "$@" | tr -d '\r')"
+  printf '%s %s -> %s\n' "$action" "$*" "$result" >> "$EVIDENCE_DIR/associations.txt"
+  if [[ "$result" == "$APP_ID/"* ]]; then matched=yes; fi
+  if [[ "$matched" != "$expected" ]]; then
+    printf 'unexpected association for %s %s: %s\n' "$action" "$*" "$result" >&2
+    return 1
+  fi
+}
+check_association yes VIEW -d file:///sdcard/model.molx
+check_association yes VIEW -d content://example/42 -t application/octet-stream
+check_association yes VIEW -d content://example/42 -t text/plain
+check_association yes SEND -t chemical/x-mmcif
+check_association yes SEND_MULTIPLE -t application/gzip
+check_association yes SEND_MULTIPLE -t "'*/*'"
+check_association no VIEW -d content://example/42 -t application/pdf
+check_association no SEND -t image/jpeg
+check_association no VIEW -d https://example.org/model.pdb -t chemical/x-pdb
+
 # The API 36 emulator's default GLES translator rejects the Viewer's depth and
 # stencil attachments. ANGLE in the guest renders them over SwiftShader Vulkan.
 if [[ "${EMULATOR_ANGLE:-0}" == 1 ]] &&
@@ -146,7 +170,7 @@ MEDIA_URI="$(resolve_media_uri)"
 printf 'MEDIA_URI=%s\n' "$MEDIA_URI" | tee "$EVIDENCE_DIR/media-uri.txt"
 "${adb_cmd[@]}" shell am start -W \
   -a android.intent.action.VIEW -d "$MEDIA_URI" -t chemical/x-pdb \
-  -f 0x00000001 -n "$ACTIVITY" | tee "$EVIDENCE_DIR/launch-structure.txt"
+  -f 0x00000001 -p "$APP_ID" | tee "$EVIDENCE_DIR/launch-structure.txt"
 wait_for_log 'native PDB file completion' '"type":"command-completed"' '"type":"open-files"'
 
 # File completion can precede the first draw. Capture the frame and any

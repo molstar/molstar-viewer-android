@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -118,9 +119,9 @@ class MainActivity : Activity() {
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
-                        val acceptedMimeTypes = fileChooserParams.acceptTypes
-                            .filter { it.contains('/') && !it.startsWith('.') }
-                            .toTypedArray()
+                        val acceptedMimeTypes = NativeFileTransport.pickerMimeTypes(
+                            fileChooserParams.acceptTypes.toList(),
+                        ).toTypedArray()
                         if (acceptedMimeTypes.isNotEmpty()) {
                             putExtra(Intent.EXTRA_MIME_TYPES, acceptedMimeTypes)
                         }
@@ -246,9 +247,13 @@ class MainActivity : Activity() {
         if (requestCode == REQUEST_WEB_FILE_CHOOSER) {
             val callback = webFileChooserCallback
             webFileChooserCallback = null
-            callback?.onReceiveValue(
-                WebChromeClient.FileChooserParams.parseResult(resultCode, data),
-            )
+            val selected = data?.clipData?.uris().orEmpty()
+            val result = when {
+                resultCode != RESULT_OK -> null
+                selected.isNotEmpty() -> selected.toTypedArray()
+                else -> WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            }
+            callback?.onReceiveValue(result)
         }
     }
 
@@ -259,25 +264,25 @@ class MainActivity : Activity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        val uris = collectIncomingUris(intent)
-        if (uris.isNotEmpty()) importAndOpen(uris)
-    }
-
-    private fun collectIncomingUris(intent: Intent?): List<Uri> {
-        if (intent == null) return emptyList()
+        if (intent == null) return
         val uris = mutableListOf<Uri>()
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.data?.let(uris::add)
             Intent.ACTION_SEND -> getStreamUri(intent)?.let(uris::add)
             Intent.ACTION_SEND_MULTIPLE -> uris.addAll(getStreamUris(intent))
+            else -> return
         }
-        intent.clipData?.let { clip ->
-            for (index in 0 until clip.itemCount) {
-                clip.getItemAt(index).uri?.let(uris::add)
-            }
+        uris.addAll(intent.clipData?.uris().orEmpty())
+        if (uris.isEmpty()) intent.data?.let(uris::add)
+        val files = uris.distinct().filter { it.scheme == "content" || it.scheme == "file" }
+        if (files.isEmpty()) {
+            toast("Select a file to open in Mol*")
+            return
         }
-        return uris.distinctBy(Uri::toString)
+        importAndOpen(files, intent.type?.takeIf { files.size == 1 })
     }
+
+    private fun ClipData.uris(): List<Uri> = (0 until itemCount).mapNotNull { getItemAt(it).uri }
 
     private fun getStreamUri(intent: Intent): Uri? = if (Build.VERSION.SDK_INT >= 33) {
         intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
@@ -297,7 +302,7 @@ class MainActivity : Activity() {
      * Native integration transports bytes, names, and MIME types only.
      * Mol* remains the sole authority for format detection, decompression, and multi-file pairing.
      */
-    private fun importAndOpen(uris: List<Uri>) {
+    private fun importAndOpen(uris: List<Uri>, singleFileType: String?) {
         Thread {
             val batchId = UUID.randomUUID().toString()
             val batchDir = File(viewerFilesDir, batchId)
@@ -305,9 +310,16 @@ class MainActivity : Activity() {
                 require(batchDir.mkdirs()) { "Cannot create native file transport directory" }
                 val files = JSONArray()
                 uris.forEachIndexed { index, uri ->
-                    val name = queryDisplayName(uri)
-                        ?: uri.lastPathSegment?.substringAfterLast('/')
-                        ?: "file-${index + 1}"
+                    // Metadata queries can be denied even when the stream is readable.
+                    val name = NativeFileTransport.normalizeDisplayName(
+                        name = runCatching { queryDisplayName(uri) }.getOrNull(),
+                        index = index,
+                        uriSegment = uri.lastPathSegment,
+                    )
+                    val type = NativeFileTransport.resolveMimeType(
+                        providerType = runCatching { contentResolver.getType(uri) }.getOrNull(),
+                        singleFileType = singleFileType,
+                    )
                     val target = File(batchDir, index.toString())
                     contentResolver.openInputStream(uri).use { input ->
                         requireNotNull(input) { "Cannot open $uri" }
@@ -317,8 +329,8 @@ class MainActivity : Activity() {
                     files.put(
                         JSONObject()
                             .put("url", url)
-                            .put("name", NativeFileTransport.normalizeDisplayName(name, index))
-                            .put("type", runCatching { contentResolver.getType(uri) }.getOrNull() ?: ""),
+                            .put("name", name)
+                            .put("type", type),
                     )
                 }
                 ViewerContract.openFiles(batchId, files)
