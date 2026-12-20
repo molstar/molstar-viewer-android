@@ -13,7 +13,7 @@ The synchronization script downloads the npm release, replaces the complete preb
 
 When upgrading Mol*, check `Viewer.create`, `viewer.loadFiles`, the default and dark stylesheets, the `plugin.dataFormats.extensions` registry and the `plugin.events.log` subscription. The emulator opens a PDB without a filename suffix to exercise MIME recovery.
 
-The Android launcher uses the [Mol* asterisk](https://molstar.org/) with the [official mark geometry](https://github.com/molstar/molstar/blob/master/apps/struct-viewer/src/favicon.svg) and [blue PWA styling](https://github.com/molstar/molstar/blob/master/data/pwa/logo-144.png).
+The Android launcher uses the [Mol* asterisk](https://molstar.org/) with the [official mark geometry](https://github.com/molstar/molstar/blob/master/apps/struct-viewer/src/favicon.svg) and [Mol* wordmark gradient](https://molstar.org/img/molstar-logo.png).
 
 ## Automation
 

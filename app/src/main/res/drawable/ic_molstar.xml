@@ -1,16 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Mol* mark geometry from molstar/molstar apps/struct-viewer/src/favicon.svg.
-     Blue outline from the official data/pwa/logo-144.png. -->
+     Gradient based on the official molstar.org/img/molstar-logo.png wordmark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="32"
-    android:viewportHeight="32">
-    <group android:translateX="4" android:translateY="4">
+    android:viewportWidth="38"
+    android:viewportHeight="38">
+    <group android:translateX="7" android:translateY="7">
         <path
-            android:strokeColor="#1784A9"
-            android:strokeWidth="0.8"
+            android:strokeWidth="0.95"
             android:strokeLineJoin="miter"
-            android:pathData="M10.07 3.1h3.86v4.24l3-3 2.73 2.73-3 3h4.24v3.86h-4.24l3 3-2.73 2.73-3-3v4.24h-3.86v-4.24l-3 3-2.73-2.73 3-3H3.1v-3.86h4.24l-3-3 2.73-2.73 3 3z" />
+            android:pathData="M10.07 3.1h3.86v4.24l3-3 2.73 2.73-3 3h4.24v3.86h-4.24l3 3-2.73 2.73-3-3v4.24h-3.86v-4.24l-3 3-2.73-2.73 3-3H3.1v-3.86h4.24l-3-3 2.73-2.73 3 3z">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="3"
+                    android:startY="15"
+                    android:endX="21"
+                    android:endY="9">
+                    <item android:offset="0" android:color="#6B4736" />
+                    <item android:offset="0.18" android:color="#AC7832" />
+                    <item android:offset="0.35" android:color="#FDCB0A" />
+                    <item android:offset="0.52" android:color="#A6B663" />
+                    <item android:offset="0.72" android:color="#329195" />
+                    <item android:offset="1" android:color="#1483A9" />
+                </gradient>
+            </aapt:attr>
+        </path>
     </group>
 </vector>
